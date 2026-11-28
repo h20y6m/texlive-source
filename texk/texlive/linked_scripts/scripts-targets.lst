@@ -55,6 +55,7 @@ texmf-dist/scripts/bib2gls/convertgls2bib.sh convertgls2bib
 texmf-dist/scripts/bib2gls/datatool2bib.sh datatool2bib
 texmf-dist/scripts/bibcop/bibcop.pl bibcop
 texmf-dist/scripts/bibtexperllibs/ltx2unitxt ltx2unitxt
+texmf-dist/scripts/bibupdate/bibupdate.py bibupdate
 texmf-dist/scripts/bookshelf/bookshelf-listallfonts bookshelf-listallfonts
 texmf-dist/scripts/bookshelf/bookshelf-mkfontsel bookshelf-mkfontsel
 texmf-dist/scripts/bundledoc/arlatex arlatex
@@ -102,6 +103,7 @@ texmf-dist/scripts/getmap/getmapdl.lua getmapdl
 texmf-dist/scripts/glossaries/makeglossaries makeglossaries
 texmf-dist/scripts/glossaries/makeglossaries-lite.lua makeglossaries-lite
 texmf-dist/scripts/hyperxmp/hyperxmp-add-bytecount.pl hyperxmp-add-bytecount
+texmf-dist/scripts/import-citation-cff/cfflatexpand cfflatexpand
 texmf-dist/scripts/jfmutil/jfmutil.pl jfmutil
 texmf-dist/scripts/ketcindy/ketcindy.pl ketcindy
 texmf-dist/scripts/kotex-utils/jamo-normalize.pl jamo-normalize
@@ -179,6 +181,7 @@ texmf-dist/scripts/sqltex/sqltex sqltex
 texmf-dist/scripts/srcredact/srcredact.pl srcredact
 texmf-dist/scripts/sty2dtx/sty2dtx.pl sty2dtx
 texmf-dist/scripts/svn-multi/svn-multi.pl svn-multi
+texmf-dist/scripts/tenkana/tenkana.py tenkana
 texmf-dist/scripts/tex4ebook/tex4ebook tex4ebook
 texmf-dist/scripts/texblend/texblend texblend
 texmf-dist/scripts/texchanges/texchanges-merge.py texchanges-merge
