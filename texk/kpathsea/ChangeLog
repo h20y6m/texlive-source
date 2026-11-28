@@ -1,3 +1,86 @@
+2026-11-22  Karl Berry  <karl@freefriends.org>
+
+	* pathsearch.c (path_search): save and restore kpse->path around
+	the call to look up texmf_casefold_search. Else
+	  kpsewhich -path /some-existing-dir:. file.tex
+	fails to find ./file.tex, because (ultimately) kpse_path_element
+	is not reentrant.
+	(kpathsea_path_search_list_generic): likewise.
+	* Makefile.am (tests/pathoption): new test.
+	Report from Norman Gray,
+	https://tug.org/pipermail/tex-k/2026-October/004410.html.
+	r81228.
+
+	I suspect more bugs are lurking here, because the assumption that
+	the first lookup is for texmf.cnf fails in this situation; see
+	comments around the followup member.
+
+2026-11-17  Max Chernoff <tex@maxchernoff.ca>
+	    Karl Berry  <karl@freefriends.org>
+
+	* kpsewhich.c (assert_insecure): new fn to check that the
+	KPSEWHICH_INSECURE environment variable is set and non-empty.
+	(read_command_line): call it for -cnf-line and -mktex.
+	* tests/cnfline.test,
+	* tests/cnfnewline.test,
+	* tests/cnfnlink.test,
+	* tests/cnfnull.test,
+	* tests/cnfprog.test: set the new envvar to run tests.
+	* doc/kpathsea.texi (Invoking kpsewhich): document this.
+	* NEWS: mention this.
+	Report from Tobias Holl, tlsecurity 21 Oct 2026 09:26:53.
+	r81164.
+
+2026-11-09  Karl Berry  <karl@freefriends.org>
+
+	* NEWS: add performance entries.
+
+2026-11-07  Norbert Preining  <norbert@preining.info>
+
+	* db.c (db_build): compute TRANSFORM once per byte value into
+	a table, instead of once per byte of ls-R; on Windows, it is a
+	CharLower call, which is slow. The result is the same as before,
+	so the keys still match what hash computes at lookup.
+	Report and original patch from Yukimasa Morimi.
+
+2026-10-29  Norbert Preining  <norbert@preining.info>
+
+	* tests/hashdup.test: new test for keys with several values:
+	texmf.cnf variables and aliases are used in insertion order,
+	and all copies of a file name in ls-R are found.
+	* Makefile.am (TESTS): add it.
+
+2026-10-28  Ben Spitz  <1844060+diracdeltafunk@users.noreply.github.com>
+
+	* hash.c (hash, hash_normalized): take the modulus only once,
+	at the end, instead of dividing for every character; multiply
+	by 31 instead of 2 so that all characters affect the result.
+
+2026-10-28  Ben Spitz  <1844060+diracdeltafunk@users.noreply.github.com>
+
+	* hash.c (hash_insert, hash_insert_normalized): insert new
+	elements at the beginning of the bucket instead of walking to
+	the end. ls-R has thousands of identical names (README, etc.),
+	which all land in the same bucket, so building the db was
+	quadratic in the number of duplicates.
+	(hash_lookup): reverse the result, so values are still
+	returned in insertion order.
+
+2026-10-29  Norbert Preining  <norbert@preining.info>
+
+	* tests/lsrparse.test: new test for reading ls-R: line ends,
+	null bytes, hidden directories, and a file larger than the
+	initial read buffer.
+	* Makefile.am (TESTS): add it.
+
+2026-10-28  Ben Spitz  <1844060+diracdeltafunk@users.noreply.github.com>
+
+	* db.c (read_all): new function.
+	(db_build): read ls-R with read_all and split it into lines in
+	place, instead of calling read_line for each line; the keys now
+	point into the buffer instead of being copied. Saves three
+	malloc/free calls and a stream lock per entry.
+
 2026-06-28  Karl Berry  <karl@freefriends.org>
 
 	* texmf.cnf (TEXMFHOME, TEXMFVAR, TEXMFCONFIG): mention
