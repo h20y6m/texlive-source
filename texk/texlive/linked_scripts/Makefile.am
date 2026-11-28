@@ -166,6 +166,7 @@ texmf_other_scripts = \
 	glossaries/makeglossaries \
 	glossaries/makeglossaries-lite.lua \
 	hyperxmp/hyperxmp-add-bytecount.pl \
+	import-citation-cff/cfflatexpand \
 	jfmutil/jfmutil.pl \
 	ketcindy/ketcindy.pl \
 	kotex-utils/jamo-normalize.pl \
@@ -243,6 +244,7 @@ texmf_other_scripts = \
 	srcredact/srcredact.pl \
 	sty2dtx/sty2dtx.pl \
 	svn-multi/svn-multi.pl \
+	tenkana/tenkana.py \
 	tex4ebook/tex4ebook \
 	texblend/texblend \
 	texchanges/texchanges-merge.py \

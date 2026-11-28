@@ -38,7 +38,7 @@ harfbuzz_defines = []
 harfbuzz_defines += [
   '-DHB_NO_MT',
   '-DHAVE_FALLBACK',
-  '-DHAVE_GRAPHITE2',
+  '-DHAVE_GRAPHITE',
 ]
 harfbuzz_defines += [
   '-bigobj', # harfbuzz.cc is huge

@@ -1,0 +1,12 @@
+diff --git a/libs/icu/icu-src/source/common/cmemory.h b/libs/icu/icu-src/source/common/cmemory.h
+index fc0276fec5..88a0e795ef 100644
+--- a/libs/icu/icu-src/source/common/cmemory.h
++++ b/libs/icu/icu-src/source/common/cmemory.h
+@@ -175,6 +175,7 @@ uprv_deleteUObject(void *obj);
+ #include <memory>
+ #include <utility>
+ #include <type_traits>
++#include <tuple>
+ #include "unicode/uobject.h"
+ 
+ U_NAMESPACE_BEGIN
