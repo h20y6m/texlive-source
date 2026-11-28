@@ -1,7 +1,7 @@
 #
 # meson.build for the TeX Live subdirectory texk/kpathsea/
 #
-# Copyright 2025      Yukimasa Morimi <h20y6m@yahoo.co.jp>
+# Copyright 2025-2026 Yukimasa Morimi <h20y6m@yahoo.co.jp>
 # You may freely use, modify and/or distribute this file.
 
 kpathsea_srcdir = '../../../texk/kpathsea'
@@ -141,3 +141,54 @@ else
     link_with: kpathsea_dll,
   )
 endif
+
+
+## The programs
+
+kpathsea_defines = [
+  '-DWIN32',
+]
+
+kpseaccess_sources = [
+  kpathsea_srcdir / 'access.c'
+]
+
+kpsereadlink_sources = [
+  kpathsea_srcdir / 'readlink.c'
+]
+
+kpsestat_sources = [
+  kpathsea_srcdir / 'kpsestat.c'
+]
+
+kpsewhich_sources = [
+  kpathsea_srcdir / 'kpsewhich.c'
+]
+
+kpseaccess_exe = executable('kpseaccess',
+  sources : kpseaccess_sources,
+  c_args : kpathsea_defines,
+  dependencies : kpathsea_dep,
+  install : true,
+)
+
+kpsereadlink_exe = executable('kpsereadlink',
+  sources : kpsereadlink_sources,
+  c_args : kpathsea_defines,
+  dependencies : kpathsea_dep,
+  install : true,
+)
+
+kpsestat_exe = executable('kpsestat',
+  sources : kpsestat_sources,
+  c_args : kpathsea_defines,
+  dependencies : kpathsea_dep,
+  install : true,
+)
+
+kpsewhich_exe = executable('kpsewhich',
+  sources : kpsewhich_sources,
+  c_args : kpathsea_defines,
+  dependencies : kpathsea_dep,
+  install : true,
+)

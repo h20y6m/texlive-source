@@ -175,6 +175,7 @@ uprv_deleteUObject(void *obj);
 #include <memory>
 #include <utility>
 #include <type_traits>
+#include <tuple>
 #include "unicode/uobject.h"
 
 U_NAMESPACE_BEGIN
