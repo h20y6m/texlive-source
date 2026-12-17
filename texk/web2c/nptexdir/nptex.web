@@ -10276,7 +10276,9 @@ XeTeX_def_code:
     end
     else if m=del_code_base then begin
       cur_val1:=del_code(cur_val); cur_val:=del_code1(cur_val);
-      if (del_fam_field(cur_val1)>15)or(del_char_field(cur_val1)>@"FF)
+      if cur_val1<0 then
+        scanned_result(cur_val)(int_val)
+      else if (del_fam_field(cur_val1)>15)or(del_char_field(cur_val1)>@"FF)
          or(del_fam_field(cur_val)>15)or(del_char_field(cur_val)>@"FF) then
         { extended delimiter code }
         scanned_result(@"40000000+cur_val1)(int_val)
@@ -10360,7 +10362,9 @@ else if m=math_code_base+2 then begin { \.{\\omathcode} }
   end
 else if m=del_code_base then begin  {\.\\{delcode}}
   cur_val1:=del_code(cur_val); cur_val:=del_code1(cur_val);
-  if (del_fam_field(cur_val1)>15)or(del_char_field(cur_val1)>@"FF)
+  if cur_val<0 then
+    scanned_result(cur_val)(int_val)
+  else if (del_fam_field(cur_val1)>15)or(del_char_field(cur_val1)>@"FF)
      or(del_fam_field(cur_val)>15)or(del_char_field(cur_val)>@"FF) then
     begin print_err("Extended delcode used as delcode");
 @.Bad delcode@>
