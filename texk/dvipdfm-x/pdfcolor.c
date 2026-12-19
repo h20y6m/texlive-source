@@ -439,16 +439,38 @@ static struct {
   pdf_color stroke[DEV_COLOR_STACK_MAX];
   pdf_color fill[DEV_COLOR_STACK_MAX];
   int       source[DEV_COLOR_STACK_MAX]; /* PDF_COLOR_SOURCE_DVIPS or _BCOLOR */
+  /* Unique serial number of each entry (see pdf_color_get_signature). */
+  unsigned long serial[DEV_COLOR_STACK_MAX];
+  /* Number of pushes ignored on overflow, for each source.
+   * Their colors are not applied, but they are kept on the stack
+   * virtually, above all real entries, so that their pops are
+   * ignored too and do not remove real entries.
+   */
+  int       ignored[2];
 } color_stack = {
   0,
 };
 
+static unsigned long color_serial = 0;
+
+#define COLOR_STACK_IGNORED \
+  (color_stack.ignored[PDF_COLOR_SOURCE_DVIPS] + \
+   color_stack.ignored[PDF_COLOR_SOURCE_BCOLOR])
+
+unsigned long
+pdf_color_get_signature (void)
+{
+  return color_stack.serial[color_stack.current];
+}
+
 void
 pdf_color_clear_stack (void)
 {
-  if (color_stack.current > 0) {
+  if (color_stack.current > 0 || COLOR_STACK_IGNORED > 0) {
     WARN("You've mistakenly made a global color change within nested colors.");
   }
+  color_stack.ignored[PDF_COLOR_SOURCE_DVIPS]  = 0;
+  color_stack.ignored[PDF_COLOR_SOURCE_BCOLOR] = 0;
   while (color_stack.current--) {
     if (color_stack.stroke[color_stack.current].spot_color_name)
       RELEASE(color_stack.stroke[color_stack.current].spot_color_name);
@@ -458,11 +480,12 @@ pdf_color_clear_stack (void)
   color_stack.current = 0;
   pdf_color_black(color_stack.stroke);
   pdf_color_black(color_stack.fill);
+  color_stack.serial[0] = ++color_serial;
   return;
 }
 
-void
-pdf_color_set (pdf_color *sc, pdf_color *fc)
+static void
+color_stack_set_top (pdf_color *sc, pdf_color *fc)
 {
   if (color_stack.stroke[color_stack.current].spot_color_name)
     RELEASE(color_stack.stroke[color_stack.current].spot_color_name);
@@ -470,18 +493,39 @@ pdf_color_set (pdf_color *sc, pdf_color *fc)
     RELEASE(color_stack.fill[color_stack.current].spot_color_name);
   pdf_color_copycolor(&color_stack.stroke[color_stack.current], sc);
   pdf_color_copycolor(&color_stack.fill[color_stack.current], fc);
+  color_stack.serial[color_stack.current] = ++color_serial;
   pdf_dev_reset_color(1);
+}
+
+void
+pdf_color_set (pdf_color *sc, pdf_color *fc)
+{
+  if (COLOR_STACK_IGNORED > 0) {
+    /* The top entry is one ignored on overflow. */
+    WARN("Color stack overflow. Just ignore.");
+    return;
+  }
+  color_stack_set_top(sc, fc);
 }
 
 void
 pdf_color_push (pdf_color *sc, pdf_color *fc, int source)
 {
-  if (color_stack.current >= DEV_COLOR_STACK_MAX-1) {
-    WARN("Color stack overflow. Just ignore.");
+  /* Once a push is ignored, the following ones are ignored too until
+   * the ignored ones are popped, even if a pop of the other source
+   * makes room in between.  So the ignored entries always stay above
+   * all real entries, and a pop finds its matching entry among them
+   * first, just as if the stack had no limit.
+   */
+  if (color_stack.current >= DEV_COLOR_STACK_MAX-1 ||
+      COLOR_STACK_IGNORED > 0) {
+    if (COLOR_STACK_IGNORED == 0)
+      WARN("Color stack overflow. Just ignore.");
+    color_stack.ignored[source]++;
   } else {
     color_stack.current++;
     color_stack.source[color_stack.current] = source;
-    pdf_color_set(sc, fc);
+    color_stack_set_top(sc, fc);
   }
   return;
 }
@@ -490,6 +534,12 @@ void
 pdf_color_pop (int source)
 {
   int  i;
+
+  if (color_stack.ignored[source] > 0) {
+    /* Pop of a push ignored on overflow: ignore it too. */
+    color_stack.ignored[source]--;
+    return;
+  }
 
   if (color_stack.current <= 0) {
     WARN("Color stack underflow. Just ignore.");
@@ -542,6 +592,7 @@ pdf_color_pop (int source)
       pdf_color_copycolor(&color_stack.stroke[j], &color_stack.stroke[j+1]);
       pdf_color_copycolor(&color_stack.fill[j],   &color_stack.fill[j+1]);
       color_stack.source[j] = color_stack.source[j+1];
+      color_stack.serial[j] = color_stack.serial[j+1];
     }
     /* Free and clear the abandoned top slot. */
     if (color_stack.stroke[color_stack.current].spot_color_name) {

@@ -1,3 +1,50 @@
+2026-12-16  Munehiro Yamamoto  <munepixyz@gmail.com>
+
+	On color stack overflow, ignore the pop of an ignored push too.
+	Before, the pop removed the entry below and the following text
+	got the wrong color.
+	* pdfcolor.c (color_stack): new field ignored.
+	(color_stack_set_top): new, from pdf_color_set.
+	(pdf_color_push): count ignored pushes; ignore further pushes
+	while any is pending.  Warn only once per overflow.
+	(pdf_color_pop): ignore the pop of an ignored push.
+	(pdf_color_set): ignore while an ignored push is on top.
+	(pdf_color_clear_stack): reset the counts.
+	Report by Explorer, https://tex.stackexchange.com/q/768010.
+	* dvipdfmx-colorovf.test, tests/colorstack_overflow.{tex,dvi}:
+	regression test.
+	* Makefile.am (TESTS): add dvipdfmx-colorovf.test.
+	* Makefile.in: regenerate.
+	* doc/dvipdfmx.tex (Color Stacks): document the limit; say
+	"Until TeX Live 2027" instead of the ambiguous "Up to 2026".
+
+2026-12-11  Munehiro Yamamoto  <munepixyz@gmail.com>
+
+	After Q, reinstall the pdf:color color only if the pdf:color
+	stack was changed between q and Q.  Colors set before q by
+	pdfcolorstack specials or raw PDF literals now stay in effect
+	after Q, as in pdfTeX.
+
+	* pdfcolor.c (color_stack): new field serial.
+	(pdf_color_clear_stack, pdf_color_set): set it.
+	(pdf_color_pop): move it with the entries.
+	(pdf_color_get_signature): new.
+	* pdfcolor.h: declare it.
+	* pdfdraw.c (pdf_gstate): new field color_sig.
+	(pdf_dev_gsave): record the signature.
+	(pdf_dev_reset_color_after_grestore): new.
+	* pdfdraw.h: declare it.
+	* spc_pdfm.c (spc_handler_pdfm_etrans, spc_handler_pdfm_econtent),
+	* spc_xtx.c (spc_handler_xtx_grestore): use it.
+	Report by Joseph Wright,
+	https://tug.org/pipermail/dvipdfmx/2021-March/000254.html.
+	* dvipdfmx-colorstack.test, tests/colorstack_coexist.{tex,dvi}:
+	regression test.
+	* Makefile.am (TESTS): add dvipdfmx-colorstack.test.
+	* Makefile.in: regenerate.
+	* doc/dvipdfmx.tex (Color Stacks): new subsection; document the
+	pdfcolorstack specials and the rules for pop and Q.
+
 2026-10-13  Norbert Preining  <norbert@preining.info>
 
 	* bmpimage.c (bmp_include_image): reject non-positive sizes and

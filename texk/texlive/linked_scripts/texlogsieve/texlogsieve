@@ -772,6 +772,18 @@ function initializeGlobals()
   -- Did we detect any error messages?
   ERRORS_DETECTED = false
 
+  -- Did we detect relevant problems (undefined citations/references,
+  -- multiply-defined labels, missing chars)?
+  DEFECTS = false
+
+  -- Did we detect minor problems (under/overfull boxes, unused labels)?
+  MINOR_DEFECTS = false
+
+  -- Did we find messages with these priority levels?
+  HAS_WARNING  = false
+  HAS_CRITICAL = false
+  HAS_UNKNOWN  = false
+
   -- detectEngine() may set one of these to true
   LUATEX = false
   XETEX = false
@@ -956,6 +968,8 @@ Options:
   --heartbeat, --no-heartbeat            enable/disable progress gauge
   --color, --no-color                    enable/disable colored output
   --tips, --no-tips                      enable/disable suggesting fixes
+  --json                                 output one JSON object per
+                                         message instead of text
   -l LEVEL, --minlevel=LEVEL             filter out messages with severity
                                          level lower than [LEVEL]. Valid
                                          levels are DEBUG, INFO, WARNING,
@@ -994,7 +1008,7 @@ Options:
   --version                              print program version]]
 
 versionmsg = [[
-texlogsieve 1.6.1
+texlogsieve 1.8.0
 Copyright (C) 2021-2026 Nelson Lago <lago@ime.usp.br>
 License GPLv3+: GNU GPL version 3 or later <https://gnu.org/licenses/gpl.html>.
 This is free software: you are free to change and redistribute it.
@@ -1330,6 +1344,26 @@ function processCommandLine(args)
   vars['no-tips'] = nil
 
 
+  --json
+  --no-json
+  --json=true/false
+  -- Processed last because it overrides several options above
+  JSON = false
+  if vars.json then
+      JSON = true
+      SHOW_SUMMARY = false
+      ONLY_SUMMARY = false
+      SILENCE_REPETITIONS = false
+      BE_REDUNDANT = true -- otherwise some messages only appear in the summary
+      FILE_BANNER = false
+      HEARTBEAT = false
+      COLOR = false
+  end
+
+  vars.json = nil
+  vars['no-json'] = nil
+
+
   if vars.filename == nil then
       logfile = io.stdin
   else
@@ -1340,7 +1374,7 @@ function processCommandLine(args)
           logfile = io.open(filename, "r")
           if logfile ~= nil then break end
       end
-      assert(logfile ~= nil)
+      assert(logfile ~= nil, vars.filename .. ": No such file or directory")
       readFls(filename)
   end
 
@@ -1521,11 +1555,24 @@ end
 
 outputCoroutine = coroutine.create(
   function(msg)
+      if JSON then io.stdout:write("[\n") end
       while msg ~= nil do
           processMessage(msg)
           msg = coroutine.yield()
       end
       finishProcessingMessages()
+      if JSON then io.stdout:write("\n]") end
+
+      status = 0
+      if PARSE_ERROR        then status = 1 end
+      if ERRORS_DETECTED    then status = status + 2 end
+      if SHOULD_RERUN_LATEX then status = status + 4 end
+      if HAS_UNKNOWN        then status = status + 8 end
+      if HAS_CRITICAL       then status = status + 16 end
+      if HAS_WARNING        then status = status + 32 end
+      if DEFECTS            then status = status + 64 end
+      if MINOR_DEFECTS      then status = status + 128 end
+      os.exit(status, true)
   end
 )
 
@@ -1694,6 +1741,9 @@ function processMessage(msg)
 
   adjustSeverity(msg)
 
+  -- after adjustSeverity()
+  msg:checkWarnings()
+
   if TIPS then addTip(msg) end
 
   if ONLY_SUMMARY or PAGE_DELAY then
@@ -1731,7 +1781,73 @@ function finishProcessingMessages()
 
   if SHOW_SUMMARY then showSummary() end
 
-  if nothingWasPrinted then print("No important messages to show") end
+  if nothingWasPrinted and not JSON then
+      print("No important messages to show")
+  end
+end
+
+severityNames = {
+  [DEBUG] = "debug",
+  [INFO] = "info",
+  [WARNING] = "warning",
+  [CRITICAL] = "critical",
+  [UNKNOWN] = "unknown",
+}
+
+function jsonString(s)
+  local escapes = {
+    ['"'] = '\\"', ['\\'] = '\\\\',
+    ['\n'] = '\\n', ['\r'] = '\\r', ['\t'] = '\\t',
+  }
+  s = string.gsub(s, '[%c"\\]', function(c)
+      return escapes[c] or string.format('\\u%04x', string.byte(c))
+  end)
+  return '"' .. s .. '"'
+end
+
+-- LaTeX does not report the source line in a uniform way, so we
+-- look for the usual phrasings in the text of the message.
+function sourceLineOf(text)
+  local patterns = {
+    'on input line (%d+)',
+    'at lines? (%d+)',   -- under/overfull boxes
+    '^l%.(%d+)',         -- errors
+    '\nl%.(%d+)',
+    '^[^\n]-:(%d+): ',   -- -file-line-error
+  }
+  for _, pattern in ipairs(patterns) do
+      local line = string.match(text, pattern)
+      if line ~= nil then return tonumber(line) end
+  end
+  return nil
+end
+
+-- One message per line ("JSON Lines")
+function messageToJSON(msg, formatted)
+  local fields = {
+    '"severity":' .. jsonString(msg.isError and "error"
+                                or severityNames[msg.severity] or "unknown"),
+  }
+
+  if msg.filename ~= nil and msg.filename ~= "" and msg.filename ~= "DUMMY"
+  then
+      table.insert(fields, '"file":' .. jsonString(msg.filename))
+  end
+
+  local line = sourceLineOf(formatted)
+  if line ~= nil then table.insert(fields, '"line":' .. line) end
+
+  if msg.physicalPage ~= nil then
+      table.insert(fields, '"page":' .. msg.physicalPage)
+  end
+
+  if msg.name ~= nil and msg.name ~= "" then
+      table.insert(fields, '"package":' .. jsonString(msg.name))
+  end
+
+  table.insert(fields, '"message":' .. jsonString(formatted))
+
+  return '{' .. table.concat(fields, ',') .. '}'
 end
 
 function showFileBanner(msg)
@@ -1754,69 +1870,87 @@ function showFileBanner(msg)
   end
 end
 
-function showMessage(msg, bypassMostFilters)
-  msg.suppressed = true
-  local formatted = msg:toString(bypassMostFilters)
-
+function showMessage(msg)
+  local formatted = msg:toString()
   if trim(formatted) ~= "" then
       msg.suppressed = false
-      local pageinfo = ""
-      local spaces = ""
-      if not RAW and msg.physicalPage ~= nil then
-          pageinfo = 'pg ' .. msg.physicalPage .. ': '
-          spaces = string.rep(" ", string.len(pageinfo)) -- before color
-          if COLOR then pageinfo = bright(pageinfo) end
-      end
-
-      -- A message is a repetition if it has
-      -- already been included in some summary
-      local alreadySeen = false
-      if SILENCE_REPETITIONS then
-          for _, summary in ipairs(summaries) do
-              if summary:alreadySeen(msg) then
-                  alreadySeen = true
-                  msg.suppressed = true
-                  break
-              end
-          end
-      end
-
-      if not SILENCE_REPETITIONS or not alreadySeen then
-
-          -- For unknown messages, we show the previous one
-          -- if it was suppressed to give some context, unless
-          -- that message is certainly unrelated
-          if msg.severity == UNKNOWN
-                  and lastMessage ~= nil
-                  and msg ~= lastMessage
-                  and lastMessage.suppressed
-                  and not lastMessage.alwaysEnds
-          then
-              local TMP = SILENCE_REPETITIONS
-              SILENCE_REPETITIONS = false
-              showMessage(lastMessage, true)
-              SILENCE_REPETITIONS = TMP
-          end
-
-          showFileBanner(msg)
-
-          for _, line in ipairs(linesToTable(formatted)) do
-              if COLOR and msg.severity >= CRITICAL then
-                  line = red(line)
-              end
-
-              print(pageinfo .. line)
-
-              pageinfo = spaces
-          end
-
-          nothingWasPrinted = false
+      nothingWasPrinted = false
+      if JSON then
+          showJSONMessage(msg, formatted)
+      else
+          showTXTMessage(msg, formatted)
       end
   end
 
   if msg ~= lastMessage then
       lastMessage = msg
       msg:toSummary()
+  end
+end
+
+function showTXTMessage(msg, formatted)
+  -- A message is a repetition if it has
+  -- already been included in some summary
+  local alreadySeen = false
+  if SILENCE_REPETITIONS then
+      for _, summary in ipairs(summaries) do
+          if summary:alreadySeen(msg) then
+              alreadySeen = true
+              msg.suppressed = true
+              break
+          end
+      end
+  end
+
+  if not SILENCE_REPETITIONS or not alreadySeen then
+      realShowMessage(msg, formatted)
+  end
+end
+
+-- Shows the message even if it would normally be suppressed
+function showMessageAsContext(msg)
+  local formatted = msg:toString(true) -- bypassMostFilters
+  if trim(formatted) ~= "" then realShowMessage(msg, formatted) end
+end
+
+firstMessage = true
+function showJSONMessage(msg, formatted)
+    if not firstMessage then io.stdout:write(",\n") end
+    io.stdout:write(messageToJSON(msg, formatted))
+    firstMessage = false
+end
+
+function realShowMessage(msg, formatted)
+  local pageinfo = ""
+  local spaces = ""
+  if not RAW and msg.physicalPage ~= nil then
+      pageinfo = 'pg ' .. msg.physicalPage .. ': '
+      spaces = string.rep(" ", string.len(pageinfo)) -- before color
+      if COLOR then pageinfo = bright(pageinfo) end
+  end
+
+  showFileBanner(msg)
+
+  -- For unknown messages, we show the previous one
+  -- if it was suppressed to give some context, unless
+  -- that message is certainly unrelated
+  if msg.severity == UNKNOWN
+          and lastMessage ~= nil
+          and msg ~= lastMessage
+          and lastMessage.suppressed
+          and not lastMessage.alwaysEnds
+  then
+      showMessageAsContext(lastMessage)
+  end
+
+  for _, line in ipairs(linesToTable(formatted)) do
+      if COLOR and msg.severity >= CRITICAL then
+          line = red(line)
+      end
+
+      print(pageinfo .. line)
+
+      pageinfo = spaces
   end
 end
 
@@ -1835,7 +1969,7 @@ function showRemainingMessages()
       end
   end
 
-  if somethingAfterLastPage then
+  if somethingAfterLastPage and not JSON then
       print()
       local txt = "After last page:"
       if COLOR then txt = bgreen(txt) end
@@ -2252,6 +2386,7 @@ function errorHandler:reallyHandleFirstLine(data)
 
   self.message = self:newMessage()
   self.message.severity = UNKNOWN
+  self.message.isError = true -- for --json, where severity alone is ambiguous
   self.message.content = Lines.current
   Lines:handledChars()
 
@@ -3045,7 +3180,9 @@ beginningOfLineDebugStringsHandler.patterns = {
   .. "%s*L3 programming layer <" .. datepat .. ">.*\n"
   .. "%s*%*%*%*%*%*%*%*%*%*%*%*",
 
-  '^\\[^%s=]+=[^%s=]+', -- "\c@chapter=\count174"
+  -- "\c@chapter=\count174", "\pgf@sys@id@count=\count286" etc
+  '^\\[^%s=]+=[^%s=]+',
+
   "^\\openout%d+%s*=%s*`?[^']+'?%.?",
 
   '^Lua module: lualibs%-extended ' .. datepat
@@ -3097,6 +3234,18 @@ beginningOfLineDebugStringsHandler.patterns = {
 
   '^%[Loading MPS to PDF converter %(version ' .. datepat .. '%)%.%]',
 
+  -- package lua-ul
+  '^Lua function luaul.+',
+  '^Lua function sw@slant.+',
+
+  -- from pgfsys.code.tex
+  '^Lua function pgfsys@strcmp.+',
+
+  -- package colortbl
+  '^new hooks used!!',
+
+  '^%*%*%*%*%*%* mdframed patching \\endmdf@trivlist\n'
+  .. '%*%*%*%*%*%* %-%- success%*%*%*%*%*%*\n',
 
   '^See the caption package documentation for explanation%.',
 
@@ -3520,6 +3669,9 @@ beginningOfLineWarningStringsHandler.patterns = {
 
   '^%a+TeX warning: %a+tex %(file ' .. filepat .. '%): PDF inclusion: '
                .. 'multiple pdfs with page group included in a single page',
+
+  '^%*%*%*%*%*%* mdframed patching \\endmdf@trivlist\n'
+  .. '%*%*%*%*%*%* %-%- failed%*%*%*%*%*%*\n',
 }
 
 
@@ -4893,6 +5045,14 @@ function Message:new()
 end
 
 Message.severity = UNKNOWN
+Message.suppressed = true
+
+function Message:checkWarnings()
+  if self:toString(false) == "" then return end
+  if self.severity == WARNING  then HAS_WARNING  = true end
+  if self.severity == CRITICAL then HAS_CRITICAL = true end
+  if self.severity == UNKNOWN  then HAS_UNKNOWN  = true end
+end
 
 function Message:toString(bypassMostFilters)
 
@@ -5615,6 +5775,13 @@ function underOverMessage:toSummary()
     underOverSummary:add(self)
 end
 
+function underOverMessage:checkWarnings()
+  if self.severity == CRITICAL then
+      DEFECTS = true
+  else
+      MINOR_DEFECTS = true
+  end
+end
 
 missingCharMessage = Message:new()
 
@@ -5637,6 +5804,9 @@ function missingCharMessage:toSummary()
   missingCharSummary:add(self)
 end
 
+function missingCharMessage:checkWarnings()
+  DEFECTS = true
+end
 
 citationMessage = Message:new()
 
@@ -5646,6 +5816,10 @@ end
 
 function citationMessage:toSummary()
   citationsSummary:add(self)
+end
+
+function citationMessage:checkWarnings()
+  DEFECTS = true
 end
 
 referenceMessage = citationMessage:new()
@@ -5666,6 +5840,10 @@ function unusedLabelMessage:toSummary()
   unusedLabelsSummary:add(self)
 end
 
+function unusedLabelMessage:checkWarnings()
+  MINOR_DEFECTS = true
+end
+
 extraFilesMessage = Message:new()
 extraFilesMessage.severity = DEBUG
 
@@ -5680,7 +5858,7 @@ end
 --[[ ##################################################################### ]]--
 
 -- A Summary handles a class of messages (for example, undefined citations).
--- Some of these messages may be repeated (such as one specicic undefined
+-- Some of these messages may be repeated (such as one specific undefined
 -- citation that appears multiple times). We want to mention each repeated
 -- group as a single item ("citation blah undefined in pages X, Y, and Z").
 -- Therefore, we make self.messages a list of lists: Each "sub-list" holds
