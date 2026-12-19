@@ -278,7 +278,7 @@ versions of the program.
 @!inf_font_max = 50; {could be smaller, but why?}
 
 @!inf_pool_size = 32000;
-@!sup_pool_size = 40000000;
+@!sup_pool_size = 2147483639; {maximum value allowed by Web2C's \.{tangle}}
 @!inf_pool_free = 1000;
 @!sup_pool_free = sup_pool_size;
 @!inf_string_vacancies = 8000;
@@ -3615,7 +3615,7 @@ format_debug('format magic number')(x);
 if x<>@"57325458 then goto bad_fmt; {not a format file}
 undump_int(x);
 format_debug('engine name size')(x);
-if (x<0) or (x>256) then goto bad_fmt; {corrupted format file}
+if (x<=0) or (x>256) then goto bad_fmt; {corrupted format file}
 format_engine:=xmalloc_array(text_char, x);
 undump_things(format_engine[0], x);
 format_engine[x-1]:=0; {force string termination, just in case}
