@@ -10276,7 +10276,9 @@ XeTeX_def_code:
     end
     else if m=del_code_base then begin
       cur_val1:=del_code(cur_val); cur_val:=del_code1(cur_val);
-      if (del_fam_field(cur_val1)>15)or(del_char_field(cur_val1)>@"FF)
+      if cur_val1<0 then
+        scanned_result(cur_val)(int_val)
+      else if (del_fam_field(cur_val1)>15)or(del_char_field(cur_val1)>@"FF)
          or(del_fam_field(cur_val)>15)or(del_char_field(cur_val)>@"FF) then
         { extended delimiter code }
         scanned_result(@"40000000+cur_val1)(int_val)
@@ -10360,7 +10362,9 @@ else if m=math_code_base+2 then begin { \.{\\omathcode} }
   end
 else if m=del_code_base then begin  {\.\\{delcode}}
   cur_val1:=del_code(cur_val); cur_val:=del_code1(cur_val);
-  if (del_fam_field(cur_val1)>15)or(del_char_field(cur_val1)>@"FF)
+  if cur_val<0 then
+    scanned_result(cur_val)(int_val)
+  else if (del_fam_field(cur_val1)>15)or(del_char_field(cur_val1)>@"FF)
      or(del_fam_field(cur_val)>15)or(del_char_field(cur_val)>@"FF) then
     begin print_err("Extended delcode used as delcode");
 @.Bad delcode@>
@@ -11893,7 +11897,7 @@ var old_setting:0..max_selector; {holds |selector| setting}
 @!b:pool_pointer; {base of temporary string}
 @!fnt,@!arg1,@!arg2:integer; {args for \XeTeX\ extensions}
 @!font_name_str:str_number; {local vars for \.{\\fontname} quoting extension}
-@!i:small_number;
+@!i:integer;
 @!quote_char:UTF16_code;
 @!cat:small_number; {desired catcode, or 0 for automatic |spacer|/|other_char| selection}
 @!saved_chr:UnicodeScalar;
@@ -30234,21 +30238,22 @@ XeTeX_def_code: begin
   end;
 def_code: if cur_chr=del_code_base+2 then begin {\.{\\odelcode}}
   p:=cur_chr-2; scan_usv_num; p:=p+cur_val; scan_optional_equals;
-  scan_int; cur_val1:=cur_val; scan_int; {backwards}
-  if (cur_val1>@"7FFFFFF) or (cur_val>@"FFFFFF) then
-    begin print_err("Invalid code ("); print_int(cur_val1); print(" ");
+  scan_int; n:=cur_val; scan_int; {backwards}
+  if (n>@"7FFFFFF) or (cur_val>@"FFFFFF) then
+    begin print_err("Invalid code ("); print_int(n); print(" ");
     print_int(cur_val);
     print("), should be at most ""7FFFFFF ""FFFFFF");
     help1("I'm going to use 0 instead of that illegal code value.");@/
-    error; cur_val1:=0; cur_val:=0;
+    error; n:=0; cur_val:=0;
     end;
-  cur_val1:=(cur_val1 div @"10000)*@"200000+(cur_val1 mod @"10000);
+  n:=(n div @"10000)*@"200000+(n mod @"10000);
   cur_val:=(cur_val div @"10000)*@"200000+(cur_val mod @"10000);
-  del_word_define(p,cur_val1,cur_val);
+  del_word_define(p,n,cur_val);
 end else begin 
   @<Let |m| be the smallest legal code value, based on |cur_chr|@>;
   @<Let |n| be the largest legal code value, based on |cur_chr|@>;
-  p:=cur_chr; cur_val1:=p; scan_usv_num; p:=p+cur_val; scan_optional_equals;
+  p:=cur_chr; q:=p; {|cur_val1| may be clobbered by |scan_int| (expansion)}
+  scan_usv_num; p:=p+cur_val; scan_optional_equals;
   scan_int;
   if ((cur_val<m)and(p<del_code_base))or(cur_val>n) then
     begin print_err("Invalid code ("); print_int(cur_val);
@@ -30261,7 +30266,7 @@ end else begin
     help1("I'm going to use 0 instead of that illegal code value.");@/
     error; cur_val:=0;
     end;
-  case cur_val1 of
+  case q of
     math_code_base: begin {\.{\\mathcode}}
       if cur_val=@"8000 then cur_val:=active_math_char
       else cur_val:=set_class_field(cur_val div @"1000) +
