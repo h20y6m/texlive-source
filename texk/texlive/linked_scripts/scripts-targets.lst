@@ -49,7 +49,6 @@ texmf-dist/scripts/albatross/albatross.sh albatross
 texmf-dist/scripts/aomart/aom-fullref.pl aom-fullref
 texmf-dist/scripts/arara/arara.sh arara
 texmf-dist/scripts/attachfile2/pdfatfi.pl pdfatfi
-texmf-dist/scripts/authorindex/authorindex authorindex
 texmf-dist/scripts/bib2gls/bib2gls.sh bib2gls
 texmf-dist/scripts/bib2gls/convertgls2bib.sh convertgls2bib
 texmf-dist/scripts/bib2gls/datatool2bib.sh datatool2bib
@@ -82,6 +81,7 @@ texmf-dist/scripts/digestif/digestif.texlua digestif
 texmf-dist/scripts/dosepsbin/dosepsbin.pl dosepsbin
 texmf-dist/scripts/dviasm/dviasm.py dviasm
 texmf-dist/scripts/dviinfox/dviinfox.pl dviinfox
+texmf-dist/scripts/dvisirule/dvisirule.lua dvisirule
 texmf-dist/scripts/easydtx/edtx2dtx.pl edtx2dtx
 texmf-dist/scripts/ebong/ebong.py ebong
 texmf-dist/scripts/eolang/eolang.pl eolang
@@ -174,7 +174,6 @@ texmf-dist/scripts/runtexshebang/runtexshebang.lua runtexshebang
 texmf-dist/scripts/show-pdf-tags/show-pdf-tags.lua show-pdf-tags
 texmf-dist/scripts/spanish-mathml-intent/spmmli-tool.lua spmmli-tool
 texmf-dist/scripts/spix/spix.py spix
-texmf-dist/scripts/splitindex/splitindex.pl splitindex
 texmf-dist/scripts/sqltex/sqltex sqltex
 texmf-dist/scripts/srcredact/srcredact.pl srcredact
 texmf-dist/scripts/sty2dtx/sty2dtx.pl sty2dtx
