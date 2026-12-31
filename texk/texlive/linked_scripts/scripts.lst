@@ -50,7 +50,6 @@ albatross/albatross.sh
 aomart/aom-fullref.pl
 arara/arara.sh
 attachfile2/pdfatfi.pl
-authorindex/authorindex
 bib2gls/bib2gls.sh
 bib2gls/convertgls2bib.sh
 bib2gls/datatool2bib.sh
@@ -83,6 +82,7 @@ digestif/digestif.texlua
 dosepsbin/dosepsbin.pl
 dviasm/dviasm.py
 dviinfox/dviinfox.pl
+dvisirule/dvisirule.lua
 easydtx/edtx2dtx.pl
 ebong/ebong.py
 eolang/eolang.pl
@@ -175,7 +175,6 @@ runtexshebang/runtexshebang.lua
 show-pdf-tags/show-pdf-tags.lua
 spanish-mathml-intent/spmmli-tool.lua
 spix/spix.py
-splitindex/splitindex.pl
 sqltex/sqltex
 srcredact/srcredact.pl
 sty2dtx/sty2dtx.pl
